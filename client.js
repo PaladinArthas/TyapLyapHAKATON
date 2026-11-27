@@ -2,22 +2,36 @@ const app = document.getElementById("app");
 const toast = document.getElementById("toast");
 const avatar = document.getElementById("avatar");
 const identityKey = "balance-duel-player";
+const tabIdentityKey = "balance-duel-player-id";
 const statsKey = "balance-duel-stats";
 
 function readIdentity() {
+  let name;
   try {
     const saved = JSON.parse(localStorage.getItem(identityKey) || "null");
-    if (saved && typeof saved.id === "string" && typeof saved.name === "string") return saved;
+    if (saved && typeof saved.name === "string") name = saved.name;
   } catch (error) {
     console.warn("Could not read the saved guest profile.", error);
   }
-  const identity = { id: crypto.randomUUID(), name: `Игрок ${Math.floor(10 + Math.random() * 90)}` };
+  let id;
+  try {
+    id = sessionStorage.getItem(tabIdentityKey);
+    if (!id) {
+      id = crypto.randomUUID();
+      sessionStorage.setItem(tabIdentityKey, id);
+    }
+  } catch (error) {
+    console.warn("Could not read the tab guest identity.", error);
+    id = crypto.randomUUID();
+  }
+  const identity = { id, name: name || `Игрок ${Math.floor(10 + Math.random() * 90)}` };
   writeIdentity(identity);
   return identity;
 }
 
 function writeIdentity(value) {
-  localStorage.setItem(identityKey, JSON.stringify(value));
+  localStorage.setItem(identityKey, JSON.stringify({ name: value.name }));
+  sessionStorage.setItem(tabIdentityKey, value.id);
 }
 
 function readStats() {

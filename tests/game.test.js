@@ -102,4 +102,11 @@ test("serves the game interface from the same origin", async () => {
   const response = await fetch(`${baseUrl}/`);
   assert.equal(response.status, 200);
   assert.match(await response.text(), /Balance Duel/);
+
+  for (const file of ["styles.css", "client.js"]) {
+    const asset = await fetch(`${baseUrl}/${file}`);
+    assert.equal(asset.status, 200);
+  }
+
+  assert.equal((await fetch(`${baseUrl}/server.js`)).status, 404);
 });

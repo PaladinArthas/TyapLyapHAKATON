@@ -4,7 +4,7 @@ const path = require("node:path");
 const { randomBytes, randomUUID } = require("node:crypto");
 
 const PORT = Number(process.env.PORT) || 3000;
-const PUBLIC_DIR = path.join(__dirname, "public");
+const STATIC_FILES = new Set(["index.html", "styles.css", "client.js"]);
 const rooms = new Map();
 const ROOM_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAX_ROUNDS = 5;
@@ -325,11 +325,11 @@ function handleChoice(room, playerId, choiceId) {
 
 function serveStatic(req, res, pathname) {
   const requested = pathname === "/" ? "index.html" : decodeURIComponent(pathname).replace(/^\/+/, "");
-  const filePath = path.resolve(PUBLIC_DIR, requested);
-  if (!filePath.startsWith(PUBLIC_DIR + path.sep) && filePath !== path.join(PUBLIC_DIR, "index.html")) {
-    res.writeHead(403);
-    return res.end("Forbidden");
+  if (!STATIC_FILES.has(requested)) {
+    res.writeHead(404);
+    return res.end("Not found");
   }
+  const filePath = path.join(__dirname, requested);
   fs.readFile(filePath, (error, content) => {
     if (error) {
       res.writeHead(404);

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b0b0e">
+    <meta name="description" content="Balance Duel — играй в дуэль решений с другом онлайн.">
+    <title>Balance Duel — держи баланс</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/client.js" defer></script>
+  </head>
+  <body>
+    <div class="page-glow"></div>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Balance Duel — главная">
+        <span class="brand-mark">B<span>D</span></span>
+        <span class="brand-name">BALANCE <b>DUEL</b></span>
+      </a>
+      <div class="topbar-note"><span class="live-dot"></span> ИГРАЙ С ДРУГОМ ОНЛАЙН</div>
+      <div class="topbar-right">
+        <span class="connection-label"><span class="connection-dot"></span> СЕРВЕР НА СВЯЗИ</span>
+        <span class="topbar-avatar" id="avatar">И</span>
+      </div>
+    </header>
+    <main id="app" class="app-shell" aria-live="polite">
+      <div class="loading-state"><span class="loader"></span><span>Загружаем игру...</span></div>
+    </main>
+    <div id="toast" class="toast" role="status" aria-live="assertive"></div>
+    <footer class="footer">
+      <span>Решения меняют всё. Баланс решает.</span>
+      <span>ПРОТОТИП · <span id="year"></span></span>
+    </footer>
+  </body>
+</html>

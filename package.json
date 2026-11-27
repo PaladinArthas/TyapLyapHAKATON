@@ -1,0 +1,13 @@
+{
+  "name": "balance-duel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A lightweight real-time-by-polling multiplayer decision game.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

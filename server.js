@@ -4,7 +4,7 @@ const path = require("node:path");
 const { randomBytes, randomUUID } = require("node:crypto");
 
 const PORT = Number(process.env.PORT) || 3000;
-const STATIC_FILES = new Set(["index.html", "styles.css", "client.js"]);
+const STATIC_FILES = new Set(["index.html", "styles.css", "client.js", "img/land.jpg"]);
 const rooms = new Map();
 const ROOM_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAX_ROUNDS = 5;

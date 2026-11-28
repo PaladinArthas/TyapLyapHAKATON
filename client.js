@@ -491,4 +491,21 @@ async function initialize() {
   }
 }
 
+const modal = document.getElementById('myModal');
+
+window.addEventListener('click', function(event) {
+  if (event.target === modal) {
+    modal.style.opacity = '0';
+  }
+});
+
+function showLanding() {
+  modal.style.opacity = '1';
+
+  setTimeout(showLanding, 20000);
+}
+
+window.addEventListener('load', showLanding);
+
+
 initialize();

@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
 const { after, before, test } = require("node:test");
 const { randomUUID } = require("node:crypto");
+const { createContext, runInContext } = require("node:vm");
 
 const port = 31_000 + Math.floor(Math.random() * 15_000);
 const baseUrl = `http://127.0.0.1:${port}`;
@@ -69,6 +70,7 @@ test("validates guest input and rejects a move out of turn", async () => {
 
 test("plays every pack through five rounds and allows a rematch", async () => {
   const packs = await fetch(`${baseUrl}/api/packs`).then((response) => response.json());
+  const client = await fetch(`${baseUrl}/client.js`).then((response) => response.text());
   assert.equal(packs.length, 3);
 
   for (const pack of packs) {
@@ -90,6 +92,25 @@ test("plays every pack through five rounds and allows a rematch", async () => {
 
     assert.equal(game.phase, "finished", `${pack.id} should end after the last round`);
     assert.ok(game.winnerId === null || [p1, p2].includes(game.winnerId));
+    const app = {};
+    const storage = { getItem: () => null, setItem() {} };
+    const browser = createContext({
+      document: { getElementById: (id) => id === "app" ? app : {}, addEventListener() {} },
+      localStorage: storage,
+      sessionStorage: storage,
+      crypto: { randomUUID: () => game.you },
+      URLSearchParams,
+      location: { search: "" },
+      fetch: (path, options) => fetch(`${baseUrl}${path}`, options),
+      game,
+    });
+    await runInContext(client, browser);
+    runInContext("state.room = game; render();", browser);
+    assert.match(app.innerHTML, /МАТЧ ЗАВЕРШЁН/);
+    assert.match(app.innerHTML, /data-action="rematch"/);
+    for (const attribute of pack.attributes) {
+      assert.ok(app.innerHTML.includes(attribute.name));
+    }
     const rematch = await request(`/api/rooms/${created.payload.code}/rematch`, { playerId: p1 });
     assert.equal(rematch.payload.phase, "playing");
     assert.equal(rematch.payload.round, 0);
@@ -109,4 +130,63 @@ test("serves the game interface from the same origin", async () => {
   }
 
   assert.equal((await fetch(`${baseUrl}/server.js`)).status, 404);
+});
+
+test("starts a solo match, plays bot turns, and allows a rematch", async () => {
+  const playerId = randomUUID();
+  const app = {};
+  const storage = { getItem: () => null, setItem() {} };
+  const listeners = {};
+  const browser = createContext({
+    document: {
+      getElementById: (id) => ({ app, avatar: {}, year: {}, "player-name": { value: "Игрок" } })[id],
+      addEventListener: (type, handler) => { listeners[type] = handler; },
+      querySelector: () => null,
+    },
+    localStorage: storage,
+    sessionStorage: storage,
+    crypto: { randomUUID: () => playerId },
+    URL,
+    URLSearchParams,
+    location: { search: "", href: baseUrl },
+    history: { replaceState() {} },
+    clearInterval() {},
+    setInterval() {},
+    fetch: (path, options) => fetch(`${baseUrl}${path}`, options),
+  });
+  const client = await fetch(`${baseUrl}/client.js`).then((response) => response.text());
+  await runInContext(client, browser);
+  assert.match(app.innerHTML, /data-action="play-bot"/);
+  const click = (dataset) => listeners.click({ target: { closest: () => ({ dataset }) } });
+  await Promise.all([click({ action: "play-bot" }), click({ action: "create-room" })]);
+
+  let game = runInContext("state.room", browser);
+  const roomPath = `/api/rooms/${game.code}`;
+  const bot = game.players.find((player) => player.isBot);
+  assert.ok(bot);
+  assert.equal(game.phase, "playing");
+  assert.equal(game.currentTurnPlayerId, playerId);
+  assert.doesNotMatch(app.innerHTML, /data-action="copy-code"/);
+  assert.equal((await request(`${roomPath}/join`, { playerId: randomUUID(), name: "Гость" })).status, 409);
+  assert.equal((await request(`${roomPath}/join`, { playerId, name: "Игрок" })).payload.gameId, game.gameId);
+  assert.equal((await request(`${roomPath}/choice`, { playerId: bot.id, choiceId: game.scenario.choices[0].id })).status, 403);
+
+  for (let turn = 0; turn < game.maxRounds && game.phase === "playing"; turn += 1) {
+    assert.equal(game.currentTurnPlayerId, playerId);
+    await click({ action: "choice", choiceId: game.scenario.choices[0].id });
+    game = runInContext("state.room", browser);
+    if (turn === 0) {
+      assert.ok(game.players.find((player) => player.isBot).history.some((move) => move.round === 1));
+    }
+  }
+  assert.equal(game.phase, "finished");
+  assert.match(app.innerHTML, /МАТЧ ЗАВЕРШЁН/);
+  await click({ action: "rematch" });
+  game = runInContext("state.room", browser);
+  assert.equal(game.phase, "playing");
+  assert.equal(game.currentTurnPlayerId, playerId);
+  assert.equal(game.players.find((player) => player.isBot).history.length, 0);
+  await click({ action: "home" });
+  assert.match(app.innerHTML, /data-action="play-bot"/);
+  assert.equal((await request(`${roomPath}?playerId=${playerId}`)).status, 404);
 });

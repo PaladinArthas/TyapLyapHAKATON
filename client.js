@@ -52,6 +52,7 @@ const state = {
   room: null,
   roomCode: new URLSearchParams(location.search).get("room")?.toUpperCase() || "",
   polling: false,
+  creatingRoom: false,
 };
 
 let toastTimer;
@@ -125,9 +126,9 @@ function renderHome() {
 
   app.innerHTML = `
     <section class="hero">
-      <span class="eyebrow"><span class="eyebrow-mark">◈</span> ДУЭЛЬ РЕШЕНИЙ · 2 ИГРОКА</span>
+      <span class="eyebrow"><span class="eyebrow-mark">◈</span> ДУЭЛЬ РЕШЕНИЙ</span>
       <h1>Сможешь удержать <span>баланс?</span></h1>
-      <p>Жизнь подкидывает ситуации. Ты выбираешь, что делать — и смотришь, сколько ресурсов останется. Позови друга и сравните решения.</p>
+      <p>Жизнь подкидывает ситуации. Выбирай, что делать, и следи за ресурсами. Сыграй с ботом или позови друга.</p>
       <div class="steps">
         <span class="step-chip"><span class="step-number">1</span> Выбери пак</span><span class="step-divider"></span>
         <span class="step-chip"><span class="step-number">2</span> Создай комнату</span><span class="step-divider"></span>
@@ -160,7 +161,10 @@ function renderHome() {
         <div class="pack-grid">${packCards}</div>
         <div class="panel-bottom">
           <span class="selected-label">Выбран пак: <strong>${escapeHtml(selected.title)}</strong></span>
-          <button class="button button-primary" type="button" data-action="create-room">＋ Создать комнату</button>
+          <div class="match-actions">
+            <button class="button button-secondary" type="button" data-action="play-bot">Играть с ботом</button>
+            <button class="button button-primary" type="button" data-action="create-room">＋ Создать комнату</button>
+          </div>
         </div>
       </div>
 
@@ -197,7 +201,7 @@ function renderPlayer(player, index, stateRoom, attributes) {
   }
   const isYou = player.id === stateRoom.you;
   const active = player.id === stateRoom.currentTurnPlayerId;
-  const tag = isYou ? "(Вы)" : "(Игрок 2)";
+  const tag = isYou ? "(Вы)" : player.isBot ? "(Компьютер)" : "(Игрок 2)";
   const status = stateRoom.phase === "playing"
     ? active ? '<span class="player-status turn">ВАШ ХОД</span>' : '<span class="player-status">ЖДЁТ ХОДА</span>'
     : `<span class="player-status${player.connected ? " online" : ""}">${player.connected ? "● ОНЛАЙН" : "НЕ В СЕТИ"}</span>`;
@@ -272,7 +276,7 @@ function recordFinishedGame(room) {
   localStorage.setItem(statsKey, JSON.stringify(state.stats));
 }
 
-function renderResult(room) {
+function renderResult(room, attributes) {
   recordFinishedGame(room);
   const winner = room.players.find((player) => player.id === room.winnerId);
   const isWinner = room.winnerId === room.you;
@@ -285,7 +289,7 @@ function renderResult(room) {
     const won = player.id === room.winnerId;
     return `<div class="result-player ${won ? "winner" : "loser"}">
       <div class="result-player-title"><span>${escapeHtml(player.name)}${player.id === room.you ? " (Ты)" : ""}</span><span class="result-badge">${won ? "ПОБЕДИТЕЛЬ" : "ИГРОК"}</span></div>
-      ${room.pack.attributes.map((attribute) => `<div class="result-score">${escapeHtml(attribute.name)} <b style="float:right;color:${player.stats[attribute.id] <= 10 ? "#ff6269" : "#f1f1f4"}">${player.stats[attribute.id]}/100</b></div>`).join("")}
+      ${attributes.map((attribute) => `<div class="result-score">${escapeHtml(attribute.name)} <b style="float:right;color:${player.stats[attribute.id] <= 10 ? "#ff6269" : "#f1f1f4"}">${player.stats[attribute.id]}/100</b></div>`).join("")}
     </div>`;
   };
   return `
@@ -306,15 +310,16 @@ function renderRoom() {
   const room = state.room;
   if (!room) return renderHome();
   const attributes = state.packs.find((pack) => pack.id === room.pack.id)?.attributes || [];
+  const isSolo = room.players.some((player) => player.isBot);
   const youIndex = Math.max(0, room.players.findIndex((player) => player.id === room.you));
   const orderedPlayers = [room.players[youIndex], room.players[youIndex === 0 ? 1 : 0]].filter(Boolean);
   const roundLabel = room.phase === "lobby" ? "ОЖИДАНИЕ" : room.phase === "finished" ? "ФИНАЛ" : `РАУНД ${room.round + 1} / ${room.maxRounds}`;
   app.innerHTML = `
     <div class="room-banner">
       <div class="room-banner-left"><span class="room-code">КОМНАТА: ${escapeHtml(room.code)}</span><span class="room-pack">${escapeHtml(room.pack.title)}</span></div>
-      <div class="room-banner-right"><span class="round-pill">${roundLabel}</span><button class="button button-quiet" type="button" data-action="copy-code">↗ Пригласить</button><button class="button button-quiet" type="button" data-action="home">Выйти</button></div>
+      <div class="room-banner-right"><span class="round-pill">${roundLabel}</span>${isSolo ? "" : '<button class="button button-quiet" type="button" data-action="copy-code">↗ Пригласить</button>'}<button class="button button-quiet" type="button" data-action="home">Выйти</button></div>
     </div>
-    ${room.phase === "finished" ? renderResult(room) : `
+    ${room.phase === "finished" ? renderResult(room, attributes) : `
       <div class="room-content">
         ${renderPlayer(orderedPlayers[0], youIndex, room, attributes)}
         ${renderGameCard(room)}
@@ -367,11 +372,11 @@ async function startPolling() {
   pollTimer = setInterval(poll, 1200);
 }
 
-async function createRoom() {
+async function createRoom(solo) {
   const name = currentName();
   const room = await api("/api/rooms", {
     method: "POST",
-    body: JSON.stringify({ playerId: state.identity.id, name, packId: state.selectedPackId }),
+    body: JSON.stringify({ playerId: state.identity.id, name, packId: state.selectedPackId, solo }),
   });
   setRoom(room);
 }
@@ -430,9 +435,15 @@ document.addEventListener("click", async (event) => {
     if (action === "select-pack") {
       state.selectedPackId = button.dataset.packId;
       renderHome();
-    } else if (action === "create-room") {
+    } else if (action === "create-room" || action === "play-bot") {
+      if (state.creatingRoom) return;
+      state.creatingRoom = true;
       button.disabled = true;
-      await createRoom();
+      try {
+        await createRoom(action === "play-bot");
+      } finally {
+        state.creatingRoom = false;
+      }
     } else if (action === "choice") {
       button.disabled = true;
       const room = await api(`/api/rooms/${encodeURIComponent(state.roomCode)}/choice`, {

@@ -188,6 +188,7 @@ a { color: inherit; }
 .selected .pack-check { display: block; }
 .pack-card.selected .pack-label { margin-right: 16px; }
 .panel-bottom { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 17px; padding-top: 15px; border-top: 1px solid #292932; }
+.match-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .selected-label { color: var(--muted); font-size: 11px; }
 .selected-label strong { color: #e8e8ee; }
 .side-panel { display: flex; flex-direction: column; }

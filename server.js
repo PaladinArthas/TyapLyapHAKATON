@@ -253,8 +253,9 @@ function publicState(room, playerId) {
     players: room.players.map((player) => ({
       id: player.id,
       name: player.name,
+      isBot: Boolean(player.isBot),
       stats: { ...player.stats },
-      connected: Date.now() - player.lastSeen < 8_000,
+      connected: player.isBot || Date.now() - player.lastSeen < 8_000,
       history: player.history.slice(-MAX_ROUNDS).map((entry) => ({ ...entry })),
     })),
     you: playerId,
@@ -323,6 +324,16 @@ function handleChoice(room, playerId, choiceId) {
   }
 }
 
+function playBotTurns(room) {
+  const bot = room.players.find((player) => player.isBot);
+  if (!bot) return;
+  while (room.currentTurnPlayerId === bot.id) {
+    const { choices } = room.pack.scenarios[room.round];
+    const choice = choices[Math.floor(Math.random() * choices.length)];
+    handleChoice(room, bot.id, choice.id);
+  }
+}
+
 function serveStatic(req, res, pathname) {
   const requested = pathname === "/" ? "index.html" : decodeURIComponent(pathname).replace(/^\/+/, "");
   if (!STATIC_FILES.has(requested)) {
@@ -375,6 +386,10 @@ async function handleRequest(req, res) {
       players: [{ id: body.playerId, name, stats: {}, history: [], lastSeen: Date.now() }],
       updatedAt: Date.now(),
     };
+    if (body.solo === true) {
+      room.players.push({ id: randomUUID(), name: "Бот", isBot: true });
+      resetMatch(room);
+    }
     rooms.set(code, room);
     return jsonResponse(res, 201, publicState(room, body.playerId));
   }
@@ -388,7 +403,7 @@ async function handleRequest(req, res) {
     if (req.method === "GET" && action === "state") {
       const playerId = url.searchParams.get("playerId");
       if (!validPlayerId(playerId)) throw Object.assign(new Error("Не указан игрок."), { status: 400 });
-      const player = room.players.find((item) => item.id === playerId);
+      const player = room.players.find((item) => !item.isBot && item.id === playerId);
       if (!player) throw Object.assign(new Error("Вы не состоите в этой комнате. Войдите по коду."), { status: 403 });
       player.lastSeen = Date.now();
       return jsonResponse(res, 200, publicState(room, playerId));
@@ -399,7 +414,7 @@ async function handleRequest(req, res) {
       if (!validPlayerId(body.playerId)) throw Object.assign(new Error("Не удалось определить игрока. Обновите страницу."), { status: 400 });
       const name = validPlayerName(body.name);
       if (!name) throw Object.assign(new Error("Имя должно содержать от 1 до 20 символов."), { status: 400 });
-      const existing = room.players.find((item) => item.id === body.playerId);
+      const existing = room.players.find((item) => !item.isBot && item.id === body.playerId);
       if (existing) {
         existing.name = name;
         existing.lastSeen = Date.now();
@@ -421,16 +436,17 @@ async function handleRequest(req, res) {
     if (req.method === "POST" && action === "choice") {
       const body = await readJson(req);
       if (!validPlayerId(body.playerId)) throw Object.assign(new Error("Не указан игрок."), { status: 400 });
-      const player = room.players.find((item) => item.id === body.playerId);
+      const player = room.players.find((item) => !item.isBot && item.id === body.playerId);
       if (!player) throw Object.assign(new Error("Вы не состоите в этой комнате."), { status: 403 });
       player.lastSeen = Date.now();
       handleChoice(room, body.playerId, body.choiceId);
+      playBotTurns(room);
       return jsonResponse(res, 200, publicState(room, body.playerId));
     }
 
     if (req.method === "POST" && action === "rematch") {
       const body = await readJson(req);
-      if (!room.players.some((item) => item.id === body.playerId)) throw Object.assign(new Error("Вы не состоите в этой комнате."), { status: 403 });
+      if (!room.players.some((item) => !item.isBot && item.id === body.playerId)) throw Object.assign(new Error("Вы не состоите в этой комнате."), { status: 403 });
       if (room.players.length !== 2) throw Object.assign(new Error("Для реванша нужны оба игрока."), { status: 409 });
       if (room.phase !== "finished") throw Object.assign(new Error("Реванш доступен после завершения матча."), { status: 409 });
       resetMatch(room);
@@ -439,9 +455,11 @@ async function handleRequest(req, res) {
 
     if (req.method === "POST" && action === "leave") {
       const body = await readJson(req);
-      const player = room.players.find((item) => item.id === body.playerId);
+      const player = room.players.find((item) => !item.isBot && item.id === body.playerId);
       if (!player) throw Object.assign(new Error("Вы уже не в этой комнате."), { status: 404 });
-      if (room.phase === "playing") {
+      if (room.players.some((item) => item.isBot)) {
+        rooms.delete(code);
+      } else if (room.phase === "playing") {
         finishMatch(room, room.players.find((item) => item.id !== body.playerId)?.id || null, "left");
       } else if (room.phase === "lobby") {
         room.players = room.players.filter((item) => item.id !== body.playerId);

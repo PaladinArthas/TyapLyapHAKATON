@@ -359,7 +359,7 @@ a { color: inherit; }
   opacity: 0;
   transition: opacity 0.5s linear;
   position: fixed;
-  cursor: pointer;
+  cursor: default;
   top: 0;
   left: 0;
   width: 100%;
@@ -374,9 +374,4 @@ a { color: inherit; }
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 964px;
-  height: 442px;
-  background-image: url(/img/land.jpg);
-  background-repeat: no-repeat;
-  background-size: contain;
 }

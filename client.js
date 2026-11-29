@@ -493,19 +493,33 @@ async function initialize() {
 
 const modal = document.getElementById('myModal');
 
-window.addEventListener('click', function(event) {
-  if (event.target === modal) {
-    modal.style.opacity = '0';
-  }
-});
+let landingTimer;
 
 function showLanding() {
-  modal.style.opacity = '1';
-
-  setTimeout(showLanding, 20000);
+    modal.style.opacity = '1';
+    modal.style.pointerEvents = 'auto';
+    modal.style.cursor = 'pointer';
 }
 
-window.addEventListener('load', showLanding);
+function hideLanding() {
+    modal.style.opacity = '0';
+    modal.style.pointerEvents = 'none';
+    modal.style.cursor = 'default';
+
+    clearTimeout(landingTimer);
+
+    landingTimer = setTimeout(showLanding, 15000);
+}
+
+window.addEventListener('click', function(event) {
+    if (event.target === modal) {
+        hideLanding();
+    }
+});
+
+window.addEventListener('load', function() {
+    showLanding();
+});
 
 
 initialize();

@@ -68,7 +68,7 @@ test("validates guest input and rejects a move out of turn", async () => {
   assert.equal(response.payload.players.find((player) => player.id === p1).stats.vitality, 81);
 });
 
-test("plays every pack through five rounds and allows a rematch", async () => {
+test("plays every pack through ten rounds and allows a rematch", async () => {
   const packs = await fetch(`${baseUrl}/api/packs`).then((response) => response.json());
   const client = await fetch(`${baseUrl}/client.js`).then((response) => response.text());
   assert.equal(packs.length, 3);
@@ -79,23 +79,38 @@ test("plays every pack through five rounds and allows a rematch", async () => {
     const created = await request("/api/rooms", { playerId: p1, name: "Игрок 1", packId: pack.id });
     const joined = await request(`/api/rooms/${created.payload.code}/join`, { playerId: p2, name: "Игрок 2" });
     let game = joined.payload;
+    assert.equal(game.maxRounds, 10);
+    assert.match(pack.label, /10 ситуаций/);
 
-    for (let round = 0; round < game.maxRounds && game.phase === "playing"; round += 1) {
-      for (let turn = 0; turn < 2 && game.phase === "playing"; turn += 1) {
+    const categories = new Set();
+    for (let round = 0; round < game.maxRounds; round += 1) {
+      assert.equal(game.phase, "playing");
+      assert.equal(game.round, round);
+      categories.add(game.scenario.category);
+      for (let turn = 0; turn < 2; turn += 1) {
         const playerId = game.currentTurnPlayerId;
+        const { stats } = game.players.find((player) => player.id === playerId);
+        const lowestStatAfter = (choice) => Math.min(...Object.entries(stats).map(
+          ([id, value]) => value + (choice.effect[id] || 0),
+        ));
+        const choice = game.scenario.choices.reduce((best, option) => lowestStatAfter(option) > lowestStatAfter(best) ? option : best);
         game = (await request(`/api/rooms/${created.payload.code}/choice`, {
           playerId,
-          choiceId: game.scenario.choices[0].id,
+          choiceId: choice.id,
         })).payload;
       }
     }
 
     assert.equal(game.phase, "finished", `${pack.id} should end after the last round`);
+    assert.equal(game.endReason, "rounds");
+    assert.equal(categories.size, 10);
+    assert.ok(game.players.every((player) => player.history.length === 10));
     assert.ok(game.winnerId === null || [p1, p2].includes(game.winnerId));
     const app = {};
     const storage = { getItem: () => null, setItem() {} };
     const browser = createContext({
       document: { getElementById: (id) => id === "app" ? app : {}, addEventListener() {} },
+      window: { addEventListener() {} },
       localStorage: storage,
       sessionStorage: storage,
       crypto: { randomUUID: () => game.you },
@@ -138,6 +153,7 @@ test("starts a solo match, plays bot turns, and allows a rematch", async () => {
   const storage = { getItem: () => null, setItem() {} };
   const listeners = {};
   const browser = createContext({
+    window: { addEventListener() {} },
     document: {
       getElementById: (id) => ({ app, avatar: {}, year: {}, "player-name": { value: "Игрок" } })[id],
       addEventListener: (type, handler) => { listeners[type] = handler; },

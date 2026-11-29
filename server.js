@@ -7,12 +7,11 @@ const PORT = Number(process.env.PORT) || 3000;
 const STATIC_FILES = new Set(["index.html", "styles.css", "client.js", "img/land.jpg"]);
 const rooms = new Map();
 const ROOM_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const MAX_ROUNDS = 5;
 
 const packs = [
   {
     id: "campus",
-    label: "Хит · 5 ситуаций",
+    label: "Хит",
     title: "Студактив: путь до председателя",
     description: "Мероприятия, дедлайны, ректорат и вечный недосып активиста.",
     attributes: [
@@ -64,11 +63,51 @@ const packs = [
           { id: "meeting", text: "Провести заседание, а экзамен подготовить по конспектам в дороге", effect: { energy: -12, authority: 10, fund: 0, study: -10 } },
         ],
       },
+      {
+        category: "Выборы председателя",
+        title: "За час до дебатов выясняется, что ваши оппоненты обещают бесплатный кофе на всех мероприятиях. У вас денег хватает только на чайник.",
+        choices: [
+          { id: "debate", text: "Открыть бюджет и показать, что реально можно сделать за семестр", effect: { energy: -8, authority: 14, fund: 2, study: -5 } },
+          { id: "tea", text: "Устроить пробное чаепитие из запасов студсовета", effect: { energy: 3, authority: 6, fund: -13, study: 2 } },
+        ],
+      },
+      {
+        category: "Пустой зал",
+        title: "На встречу с выпускниками пришли восемь человек, а зал рассчитан на двести. Спикер уже в дверях.",
+        choices: [
+          { id: "circle", text: "Пересадить всех в круг и провести разбор студенческих проектов", effect: { energy: -6, authority: 10, fund: 4, study: -4 } },
+          { id: "stream", text: "Перевести встречу в эфир и оплатить помощь со съёмкой", effect: { energy: 4, authority: 13, fund: -16, study: 3 } },
+        ],
+      },
+      {
+        category: "Пропавший ключ",
+        title: "Ключ от кладовой с реквизитом уехал вместе с выпускником в другой город. Завтра открытие выставки.",
+        choices: [
+          { id: "paper", text: "Попросить дежурного открыть кладовую по акту и самому провести инвентаризацию", effect: { energy: -12, authority: 9, fund: 3, study: -5 } },
+          { id: "borrow_decor", text: "Одолжить реквизит у театрального кружка в обмен на помощь с их спектаклем", effect: { energy: 4, authority: -3, fund: 9, study: -9 } },
+        ],
+      },
+      {
+        category: "Смета на салфетке",
+        title: "После фестиваля остался чек без расшифровки. Ректорат ждёт отчёт сегодня, а поставщик ответит только завтра.",
+        choices: [
+          { id: "partial_report", text: "Сдать отчёт по подтверждённым расходам и договориться дополнить его завтра", effect: { energy: 4, authority: -6, fund: 4, study: 4 } },
+          { id: "reconcile", text: "Поехать к поставщику и восстановить документы до конца дня", effect: { energy: -11, authority: 12, fund: 10, study: -7 } },
+        ],
+      },
+      {
+        category: "Передача дел",
+        title: "У вас последний день в студсовете. Преемница предлагает разобрать архив, а первокурсники ждут обещанный квест.",
+        choices: [
+          { id: "handover", text: "Разобрать архив и передать первокурсникам готовый маршрут для самостоятельной игры", effect: { energy: 5, authority: -6, fund: 8, study: 7 } },
+          { id: "quest", text: "Провести квест с преемницей и передать ей документы после мероприятия", effect: { energy: -14, authority: 17, fund: -7, study: -3 } },
+        ],
+      },
     ],
   },
   {
     id: "hardcore",
-    label: "Хардкор · 5 ситуаций",
+    label: "Хардкор",
     title: "Выживание в общаге",
     description: "Комната, соседи, тараканы и стипендия за 3 дня до конца месяца.",
     attributes: [
@@ -120,11 +159,51 @@ const packs = [
           { id: "clean", text: "Убраться самому и забыть об этом конфликте", effect: { vitality: -12, cash: 0, room: 4, loyalty: 0 } },
         ],
       },
+      {
+        category: "Холодильник на паузе",
+        title: "Общий холодильник замолчал. В морозилке тает недельный запас пельменей, а ремонтник придёт утром.",
+        choices: [
+          { id: "dumpling_feast", text: "Сварить пельмени на весь этаж и попросить соседей помочь с уборкой", effect: { vitality: 13, cash: -6, room: 11, loyalty: -5 } },
+          { id: "cold_storage", text: "Отнести продукты в соседний блок в обмен на часть запасов", effect: { vitality: 4, cash: -3, room: -4, loyalty: 8 } },
+        ],
+      },
+      {
+        category: "Стиральная лотерея",
+        title: "Машинка заперла вашу одежду. Через два часа собеседование, а в шкафу только худи с надписью «Я сплю».",
+        choices: [
+          { id: "borrow_shirt", text: "Одолжить рубашку и потом помочь соседу с его презентацией", effect: { vitality: 4, cash: 3, room: 8, loyalty: -9 } },
+          { id: "thrift", text: "Купить рубашку в секонд-хенде и успеть перекусить по пути", effect: { vitality: 9, cash: -13, room: -3, loyalty: 5 } },
+        ],
+      },
+      {
+        category: "Тихие часы",
+        title: "Команда назначила репетицию на вечер, когда весь блок готовится к утреннему экзамену.",
+        choices: [
+          { id: "quiet_rehearsal", text: "Записать свою часть заранее и собрать выступление в общем файле", effect: { vitality: -4, cash: 4, room: 9, loyalty: -5 } },
+          { id: "study_room", text: "Арендовать переговорку на час и провести полный прогон", effect: { vitality: 2, cash: -13, room: 3, loyalty: 13 } },
+        ],
+      },
+      {
+        category: "Случайный пирог",
+        title: "Курьер перепутал комнаты и оставил у вас пирог на весь стол. В чате этажа хозяин заказа пока молчит.",
+        choices: [
+          { id: "return_pie", text: "Оставить объявление, дождаться хозяина и предложить вместе поужинать", effect: { vitality: -5, cash: 3, room: 12, loyalty: 4 } },
+          { id: "replace_pie", text: "Заказать себе ужин и отнести пирог дежурному на хранение", effect: { vitality: 12, cash: -12, room: 5, loyalty: 2 } },
+        ],
+      },
+      {
+        category: "Экспресс-переезд",
+        title: "В вашей комнате меняют проводку. До вечера нужно перенести вещи, а команда ждёт вас на сдаче проекта.",
+        choices: [
+          { id: "team_boxes", text: "Попросить команду помочь с коробками и вместе закончить проект позже", effect: { vitality: -10, cash: 6, room: 3, loyalty: 10 } },
+          { id: "paid_move", text: "Заплатить за помощь с переездом, поесть и приехать к началу сдачи", effect: { vitality: 10, cash: -15, room: -5, loyalty: 8 } },
+        ],
+      },
     ],
   },
   {
     id: "startup",
-    label: "IT · 5 ситуаций",
+    label: "IT",
     title: "IT-стартап и дедлайны",
     description: "Продакшен упал в пятницу вечером, инвестор просит AI, а тимлид ушёл в отпуск.",
     attributes: [
@@ -175,6 +254,46 @@ const packs = [
         choices: [
           { id: "refactor", text: "Выделить спринт на исправление модуля и добавить регрессионные тесты", effect: { sales: 12, focus: 7, investment: -4, speed: -8 } },
           { id: "ship", text: "Выпустить фичу с известными ограничениями и планом отката", effect: { sales: -6, focus: -4, investment: 4, speed: 13 } },
+        ],
+      },
+      {
+        category: "Вирусный обзор",
+        title: "Блогер выпустил обзор. Утром у вас в десять раз больше пользователей, а вечером команда собиралась отдохнуть.",
+        choices: [
+          { id: "waitlist", text: "Открыть лист ожидания и впускать новые команды партиями", effect: { sales: 12, focus: 6, investment: -6, speed: -5 } },
+          { id: "expand", text: "Увеличить мощности и отправить инвестору отчёт о росте", effect: { sales: -5, focus: -11, investment: 14, speed: 7 } },
+        ],
+      },
+      {
+        category: "Запрос на эксклюзив",
+        title: "Крупный клиент готов оплатить полгода работы авансом, если пара важных функций будет доступна только ему.",
+        choices: [
+          { id: "exclusive", text: "Подписать ограниченный по сроку эксклюзив и пересобрать очередь задач", effect: { sales: -4, focus: -9, investment: 17, speed: 5 } },
+          { id: "shared_feature", text: "Предложить платный ранний доступ с открытием функций всем через месяц", effect: { sales: 6, focus: 7, investment: -5, speed: 3 } },
+        ],
+      },
+      {
+        category: "Очень дорогой отчёт",
+        title: "Счёт за облако вырос втрое. Выяснилось, что утром половина клиентов одновременно экспортирует отчёты.",
+        choices: [
+          { id: "queue_exports", text: "Поставить выгрузки в очередь и показывать клиентам время готовности", effect: { sales: 12, focus: -4, investment: 6, speed: -8 } },
+          { id: "reserve_capacity", text: "Оплатить запас мощности на месяц и сохранить мгновенные выгрузки", effect: { sales: 4, focus: 8, investment: -14, speed: 5 } },
+        ],
+      },
+      {
+        category: "Два почти одинаковых продукта",
+        title: "Пользователи мобильного приложения просят вернуть старый экран. Веб-версию с новым дизайном, наоборот, хвалят.",
+        choices: [
+          { id: "separate_layouts", text: "Оставить разные экраны и выделить время на поддержку обеих версий", effect: { sales: -4, focus: -8, investment: 5, speed: 13 } },
+          { id: "mobile_trial", text: "Проверить улучшенный мобильный экран на небольшой группе пользователей", effect: { sales: 8, focus: 6, investment: -3, speed: -6 } },
+        ],
+      },
+      {
+        category: "Демо без интернета",
+        title: "На питче в коворкинге пропал интернет. У вас есть видеозапись вчерашней сборки и пятнадцать минут на выступление.",
+        choices: [
+          { id: "show_recording", text: "Показать запись, отметить, чего в ней нет, и разобрать вопросы вживую", effect: { sales: 7, focus: 7, investment: 6, speed: -5 } },
+          { id: "reschedule_demo", text: "Договориться о персональных показах новой сборки и вернуть время команде", effect: { sales: 3, focus: 9, investment: -9, speed: 10 } },
         ],
       },
     ],
@@ -246,7 +365,7 @@ function publicState(room, playerId) {
     pack: { id: room.pack.id, title: room.pack.title, description: room.pack.description },
     phase: room.phase,
     round: room.round,
-    maxRounds: MAX_ROUNDS,
+    maxRounds: room.pack.scenarios.length,
     scenario: room.phase === "playing" ? room.pack.scenarios[room.round] : null,
     currentTurnPlayerId: room.currentTurnPlayerId,
     answeredPlayerIds: [...room.answeredPlayerIds],
@@ -256,7 +375,7 @@ function publicState(room, playerId) {
       isBot: Boolean(player.isBot),
       stats: { ...player.stats },
       connected: player.isBot || Date.now() - player.lastSeen < 8_000,
-      history: player.history.slice(-MAX_ROUNDS).map((entry) => ({ ...entry })),
+      history: player.history.map((entry) => ({ ...entry })),
     })),
     you: playerId,
     winnerId: room.winnerId,
@@ -309,7 +428,7 @@ function handleChoice(room, playerId, choiceId) {
 
   const opponent = room.players.find((item) => item.id !== playerId);
   if (room.answeredPlayerIds.length === room.players.length) {
-    if (room.round + 1 >= MAX_ROUNDS) {
+    if (room.round + 1 >= room.pack.scenarios.length) {
       const score = (item) => Object.values(item.stats).reduce((total, value) => total + value, 0);
       const ownScore = score(room.players[0]);
       const opponentScore = score(room.players[1]);
@@ -361,7 +480,9 @@ async function handleRequest(req, res) {
   }
 
   if (req.method === "GET" && pathname === "/api/packs") {
-    return jsonResponse(res, 200, packs.map(({ id, label, title, description, attributes }) => ({ id, label, title, description, attributes })));
+    return jsonResponse(res, 200, packs.map(({ id, label, title, description, attributes, scenarios }) => ({
+      id, label: `${label} · ${scenarios.length} ситуаций`, title, description, attributes,
+    })));
   }
 
   if (req.method === "POST" && pathname === "/api/rooms") {

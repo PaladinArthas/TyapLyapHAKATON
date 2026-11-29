@@ -284,7 +284,7 @@ function renderResult(room, attributes) {
     ? "Одна из шкал игрока обнулилась — баланс не выдержал."
     : room.endReason === "left"
       ? "Соперник покинул матч. Победа засчитана тебе."
-      : "Пять раундов позади. Победителя определил общий баланс.";
+      : "Все раунды сыграны. Итог определила сумма значений по всем шкалам.";
   const scoreCard = (player) => {
     const won = player.id === room.winnerId;
     return `<div class="result-player ${won ? "winner" : "loser"}">

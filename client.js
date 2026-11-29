@@ -24,7 +24,10 @@ function readIdentity() {
     console.warn("Could not read the tab guest identity.", error);
     id = crypto.randomUUID();
   }
-  const identity = { id, name: name || `Игрок ${Math.floor(10 + Math.random() * 90)}` };
+  const identity = {
+    id,
+    name: name || `Игрок ${Math.floor(10 + Math.random() * 90)}`,
+  };
   writeIdentity(identity);
   return identity;
 }
@@ -37,7 +40,11 @@ function writeIdentity(value) {
 function readStats() {
   try {
     const stats = JSON.parse(localStorage.getItem(statsKey) || "{}");
-    return { wins: Number(stats.wins) || 0, losses: Number(stats.losses) || 0, seenGames: Array.isArray(stats.seenGames) ? stats.seenGames : [] };
+    return {
+      wins: Number(stats.wins) || 0,
+      losses: Number(stats.losses) || 0,
+      seenGames: Array.isArray(stats.seenGames) ? stats.seenGames : [],
+    };
   } catch (error) {
     console.warn("Could not read saved game statistics.", error);
     return { wins: 0, losses: 0, seenGames: [] };
@@ -50,7 +57,8 @@ const state = {
   packs: [],
   selectedPackId: "hardcore",
   room: null,
-  roomCode: new URLSearchParams(location.search).get("room")?.toUpperCase() || "",
+  roomCode:
+    new URLSearchParams(location.search).get("room")?.toUpperCase() || "",
   polling: false,
   creatingRoom: false,
 };
@@ -64,17 +72,24 @@ function setConnection(online) {
   const dot = document.querySelector(".connection-dot");
   const label = document.querySelector(".connection-label");
   if (dot) dot.style.background = online ? "" : "#f0444b";
-  if (label) label.lastChild.textContent = online ? " СЕРВЕР НА СВЯЗИ" : " ПЕРЕПОДКЛЮЧЕНИЕ";
+  if (label)
+    label.lastChild.textContent = online
+      ? " СЕРВЕР НА СВЯЗИ"
+      : " ПЕРЕПОДКЛЮЧЕНИЕ";
 }
 
 function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  })[char]);
+  return String(value).replace(
+    /[&<>"']/g,
+    (char) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[char],
+  );
 }
 
 function showToast(message) {
@@ -95,14 +110,18 @@ async function api(url, options = {}) {
   } catch {
     throw new Error("Сервер вернул непонятный ответ. Попробуйте ещё раз.");
   }
-  if (!response.ok) throw new Error(payload.error || "Не удалось выполнить запрос.");
+  if (!response.ok)
+    throw new Error(payload.error || "Не удалось выполнить запрос.");
   return payload;
 }
 
 function currentName() {
   const field = document.getElementById("player-name");
-  const name = field ? field.value.trim().replace(/\s+/g, " ") : state.identity.name;
-  if (!name || name.length > 20) throw new Error("Введите имя от 1 до 20 символов.");
+  const name = field
+    ? field.value.trim().replace(/\s+/g, " ")
+    : state.identity.name;
+  if (!name || name.length > 20)
+    throw new Error("Введите имя от 1 до 20 символов.");
   state.identity.name = name;
   writeIdentity(state.identity);
   avatar.textContent = name.slice(0, 1).toLocaleUpperCase("ru");
@@ -110,19 +129,26 @@ function currentName() {
 }
 
 function renderHome() {
-  const selected = state.packs.find((pack) => pack.id === state.selectedPackId) || state.packs[0];
+  const selected =
+    state.packs.find((pack) => pack.id === state.selectedPackId) ||
+    state.packs[0];
   if (!selected) {
-    app.innerHTML = '<div class="loading-state"><span class="loader"></span><span>Загружаем паки...</span></div>';
+    app.innerHTML =
+      '<div class="loading-state"><span class="loader"></span><span>Загружаем паки...</span></div>';
     return;
   }
-  const packCards = state.packs.map((pack) => `
+  const packCards = state.packs
+    .map(
+      (pack) => `
     <button class="pack-card${pack.id === selected.id ? " selected" : ""}" type="button" data-action="select-pack" data-pack-id="${escapeHtml(pack.id)}" aria-pressed="${pack.id === selected.id}">
       <span class="pack-check">●</span>
       <span class="pack-label">${escapeHtml(pack.label)}</span>
       <h3>${escapeHtml(pack.title)}</h3>
       <p>${escapeHtml(pack.description)}</p>
       <span class="pack-attributes">${pack.attributes.map((attribute) => `<span class="attribute-chip">${escapeHtml(attribute.name)}</span>`).join("")}</span>
-    </button>`).join("");
+    </button>`,
+    )
+    .join("");
 
   app.innerHTML = `
     <section class="hero">
@@ -186,13 +212,15 @@ function renderHome() {
 
 function renderStats(player, attributes, active) {
   return `
-    <div class="stat-list">${attributes.map((attribute) => {
-      const value = Number(player.stats?.[attribute.id] || 0);
-      return `<div class="stat-row">
+    <div class="stat-list">${attributes
+      .map((attribute) => {
+        const value = Number(player.stats?.[attribute.id] || 0);
+        return `<div class="stat-row">
         <div class="stat-label"><span class="stat-name">${escapeHtml(attribute.icon)} &nbsp;${escapeHtml(attribute.name)}</span><span class="stat-value${value <= 10 ? " critical" : ""}">${value}/100</span></div>
         <div class="stat-track"><div class="stat-fill${value <= 10 ? " critical" : ""}" style="width:${Math.max(0, Math.min(100, value))}%"></div></div>
       </div>`;
-    }).join("")}</div>`;
+      })
+      .join("")}</div>`;
 }
 
 function renderPlayer(player, index, stateRoom, attributes) {
@@ -202,10 +230,16 @@ function renderPlayer(player, index, stateRoom, attributes) {
   const isYou = player.id === stateRoom.you;
   const active = player.id === stateRoom.currentTurnPlayerId;
   const tag = isYou ? "(Вы)" : player.isBot ? "(Компьютер)" : "(Игрок 2)";
-  const status = stateRoom.phase === "playing"
-    ? active ? '<span class="player-status turn">ВАШ ХОД</span>' : '<span class="player-status">ЖДЁТ ХОДА</span>'
-    : `<span class="player-status${player.connected ? " online" : ""}">${player.connected ? "● ОНЛАЙН" : "НЕ В СЕТИ"}</span>`;
-  const totals = attributes.reduce((sum, attribute) => sum + Number(player.stats?.[attribute.id] || 0), 0);
+  const status =
+    stateRoom.phase === "playing"
+      ? active
+        ? '<span class="player-status turn">ВАШ ХОД</span>'
+        : '<span class="player-status">ЖДЁТ ХОДА</span>'
+      : `<span class="player-status${player.connected ? " online" : ""}">${player.connected ? "● ОНЛАЙН" : "НЕ В СЕТИ"}</span>`;
+  const totals = attributes.reduce(
+    (sum, attribute) => sum + Number(player.stats?.[attribute.id] || 0),
+    0,
+  );
   return `
     <section class="player-card${active ? " active-turn" : ""}">
       <div class="player-heading">
@@ -213,9 +247,11 @@ function renderPlayer(player, index, stateRoom, attributes) {
         <span style="min-width:0"><span class="player-name">${escapeHtml(player.name)}</span><span class="player-tag">${tag}</span></span>
         ${status}
       </div>
-      ${stateRoom.phase === "lobby"
-        ? `<div class="waiting-state"><span class="waiting-icon">…</span><strong>Игрок подключится перед стартом</strong></div>`
-        : renderStats(player, attributes, active)}
+      ${
+        stateRoom.phase === "lobby"
+          ? `<div class="waiting-state"><span class="waiting-icon">…</span><strong>Игрок подключится перед стартом</strong></div>`
+          : renderStats(player, attributes, active)
+      }
       <div class="player-footer"><span>${stateRoom.phase === "playing" ? "Баланс" : "Статус сети"}</span><b>${stateRoom.phase === "playing" ? `${totals} / ${attributes.length * 100}` : player.connected ? "ONLINE" : "OFFLINE"}</b></div>
     </section>`;
 }
@@ -232,22 +268,34 @@ function renderWaitingRoom() {
 }
 
 function renderGameCard(room) {
-  if (room.phase === "lobby") return `<section class="game-card">${renderWaitingRoom()}</section>`;
-  const currentPlayer = room.players.find((player) => player.id === room.currentTurnPlayerId);
-  if (!currentPlayer) return `<section class="game-card"><div class="waiting-state"><h2>Подключаем игру...</h2></div></section>`;
+  if (room.phase === "lobby")
+    return `<section class="game-card">${renderWaitingRoom()}</section>`;
+  const currentPlayer = room.players.find(
+    (player) => player.id === room.currentTurnPlayerId,
+  );
+  if (!currentPlayer)
+    return `<section class="game-card"><div class="waiting-state"><h2>Подключаем игру...</h2></div></section>`;
   const isYourTurn = room.currentTurnPlayerId === room.you;
   const alreadyAnswered = room.answeredPlayerIds.includes(room.you);
   const scenario = room.scenario;
-  const choices = isYourTurn && !alreadyAnswered ? scenario.choices.map((choice) => `
+  const choices =
+    isYourTurn && !alreadyAnswered
+      ? scenario.choices
+          .map(
+            (choice) => `
     <button class="choice-button" type="button" data-action="choice" data-choice-id="${escapeHtml(choice.id)}">
       <span class="choice-text">${escapeHtml(choice.text)}</span><span class="choice-arrow">›</span>
-    </button>`).join("") : "";
+    </button>`,
+          )
+          .join("")
+      : "";
   const answerStatus = alreadyAnswered
     ? `<div class="answer-state"><span class="answer-icon">✓</span> Ответ принят. Ждём, пока соперник выберет свой вариант.</div>`
     : !isYourTurn
       ? `<div class="answer-state"><span class="answer-icon">◷</span> Ходит ${escapeHtml(currentPlayer.name)}. Как только он ответит, ход перейдёт к тебе.</div>`
       : "";
-  const myHistory = room.players.find((player) => player.id === room.you)?.history || [];
+  const myHistory =
+    room.players.find((player) => player.id === room.you)?.history || [];
   const lastAnswer = myHistory.find((entry) => entry.round === room.round + 1);
   return `
     <section class="game-card">
@@ -280,11 +328,12 @@ function renderResult(room, attributes) {
   recordFinishedGame(room);
   const winner = room.players.find((player) => player.id === room.winnerId);
   const isWinner = room.winnerId === room.you;
-  const reason = room.endReason === "critical"
-    ? "Одна из шкал игрока обнулилась — баланс не выдержал."
-    : room.endReason === "left"
-      ? "Соперник покинул матч. Победа засчитана тебе."
-      : "Все раунды сыграны. Итог определила сумма значений по всем шкалам.";
+  const reason =
+    room.endReason === "critical"
+      ? "Одна из шкал игрока обнулилась — баланс не выдержал."
+      : room.endReason === "left"
+        ? "Соперник покинул матч. Победа засчитана тебе."
+        : "Все раунды сыграны. Итог определила сумма значений по всем шкалам.";
   const scoreCard = (player) => {
     const won = player.id === room.winnerId;
     return `<div class="result-player ${won ? "winner" : "loser"}">
@@ -309,22 +358,38 @@ function renderResult(room, attributes) {
 function renderRoom() {
   const room = state.room;
   if (!room) return renderHome();
-  const attributes = state.packs.find((pack) => pack.id === room.pack.id)?.attributes || [];
+  const attributes =
+    state.packs.find((pack) => pack.id === room.pack.id)?.attributes || [];
   const isSolo = room.players.some((player) => player.isBot);
-  const youIndex = Math.max(0, room.players.findIndex((player) => player.id === room.you));
-  const orderedPlayers = [room.players[youIndex], room.players[youIndex === 0 ? 1 : 0]].filter(Boolean);
-  const roundLabel = room.phase === "lobby" ? "ОЖИДАНИЕ" : room.phase === "finished" ? "ФИНАЛ" : `РАУНД ${room.round + 1} / ${room.maxRounds}`;
+  const youIndex = Math.max(
+    0,
+    room.players.findIndex((player) => player.id === room.you),
+  );
+  const orderedPlayers = [
+    room.players[youIndex],
+    room.players[youIndex === 0 ? 1 : 0],
+  ].filter(Boolean);
+  const roundLabel =
+    room.phase === "lobby"
+      ? "ОЖИДАНИЕ"
+      : room.phase === "finished"
+        ? "ФИНАЛ"
+        : `РАУНД ${room.round + 1} / ${room.maxRounds}`;
   app.innerHTML = `
     <div class="room-banner">
       <div class="room-banner-left"><span class="room-code">КОМНАТА: ${escapeHtml(room.code)}</span><span class="room-pack">${escapeHtml(room.pack.title)}</span></div>
       <div class="room-banner-right"><span class="round-pill">${roundLabel}</span>${isSolo ? "" : '<button class="button button-quiet" type="button" data-action="copy-code">↗ Пригласить</button>'}<button class="button button-quiet" type="button" data-action="home">Выйти</button></div>
     </div>
-    ${room.phase === "finished" ? renderResult(room, attributes) : `
+    ${
+      room.phase === "finished"
+        ? renderResult(room, attributes)
+        : `
       <div class="room-content">
         ${renderPlayer(orderedPlayers[0], youIndex, room, attributes)}
         ${renderGameCard(room)}
         ${renderPlayer(orderedPlayers[1], youIndex === 0 ? 1 : 0, room, attributes)}
-      </div>`}`;
+      </div>`
+    }`;
 }
 
 function render() {
@@ -355,7 +420,9 @@ async function startPolling() {
     if (state.polling || !state.roomCode) return;
     state.polling = true;
     try {
-      const room = await api(`/api/rooms/${encodeURIComponent(state.roomCode)}?playerId=${encodeURIComponent(state.identity.id)}`);
+      const room = await api(
+        `/api/rooms/${encodeURIComponent(state.roomCode)}?playerId=${encodeURIComponent(state.identity.id)}`,
+      );
       state.room = room;
       setConnection(true);
       render();
@@ -376,17 +443,25 @@ async function createRoom(solo) {
   const name = currentName();
   const room = await api("/api/rooms", {
     method: "POST",
-    body: JSON.stringify({ playerId: state.identity.id, name, packId: state.selectedPackId, solo }),
+    body: JSON.stringify({
+      playerId: state.identity.id,
+      name,
+      packId: state.selectedPackId,
+      solo,
+    }),
   });
   setRoom(room);
 }
 
 async function joinRoom(code) {
   const name = currentName();
-  const room = await api(`/api/rooms/${encodeURIComponent(code.toUpperCase())}/join`, {
-    method: "POST",
-    body: JSON.stringify({ playerId: state.identity.id, name }),
-  });
+  const room = await api(
+    `/api/rooms/${encodeURIComponent(code.toUpperCase())}/join`,
+    {
+      method: "POST",
+      body: JSON.stringify({ playerId: state.identity.id, name }),
+    },
+  );
   setRoom(room);
 }
 
@@ -418,8 +493,12 @@ document.addEventListener("submit", async (event) => {
       showToast(`Имя сохранено: ${name}`);
       renderHome();
     } else if (form.dataset.form === "join") {
-      const code = document.getElementById("room-code").value.replace(/[^A-Z0-9]/gi, "").toUpperCase();
-      if (code.length !== 6) throw new Error("Код комнаты должен состоять из 6 символов.");
+      const code = document
+        .getElementById("room-code")
+        .value.replace(/[^A-Z0-9]/gi, "")
+        .toUpperCase();
+      if (code.length !== 6)
+        throw new Error("Код комнаты должен состоять из 6 символов.");
       await joinRoom(code);
     }
   } catch (error) {
@@ -446,10 +525,16 @@ document.addEventListener("click", async (event) => {
       }
     } else if (action === "choice") {
       button.disabled = true;
-      const room = await api(`/api/rooms/${encodeURIComponent(state.roomCode)}/choice`, {
-        method: "POST",
-        body: JSON.stringify({ playerId: state.identity.id, choiceId: button.dataset.choiceId }),
-      });
+      const room = await api(
+        `/api/rooms/${encodeURIComponent(state.roomCode)}/choice`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            playerId: state.identity.id,
+            choiceId: button.dataset.choiceId,
+          }),
+        },
+      );
       state.room = room;
       render();
     } else if (action === "copy-code") {
@@ -461,10 +546,13 @@ document.addEventListener("click", async (event) => {
       await leaveRoom();
     } else if (action === "rematch") {
       button.disabled = true;
-      const room = await api(`/api/rooms/${encodeURIComponent(state.roomCode)}/rematch`, {
-        method: "POST",
-        body: JSON.stringify({ playerId: state.identity.id }),
-      });
+      const room = await api(
+        `/api/rooms/${encodeURIComponent(state.roomCode)}/rematch`,
+        {
+          method: "POST",
+          body: JSON.stringify({ playerId: state.identity.id }),
+        },
+      );
       state.room = room;
       render();
     }
@@ -477,7 +565,10 @@ document.addEventListener("click", async (event) => {
 document.addEventListener("input", (event) => {
   if (event.target.id === "room-code") {
     const start = event.target.selectionStart;
-    event.target.value = event.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 7);
+    event.target.value = event.target.value
+      .toUpperCase()
+      .replace(/[^A-Z0-9-]/g, "")
+      .slice(0, 7);
     event.target.setSelectionRange(start, start);
   }
 });
@@ -485,7 +576,8 @@ document.addEventListener("input", (event) => {
 async function initialize() {
   try {
     state.packs = await api("/api/packs");
-    if (!state.packs.some((pack) => pack.id === state.selectedPackId)) state.selectedPackId = state.packs[0]?.id;
+    if (!state.packs.some((pack) => pack.id === state.selectedPackId))
+      state.selectedPackId = state.packs[0]?.id;
     render();
     if (state.roomCode) {
       try {
@@ -502,35 +594,34 @@ async function initialize() {
   }
 }
 
-const modal = document.getElementById('myModal');
+const modal = document.getElementById("myModal");
 
 let landingTimer;
 
 function showLanding() {
-    modal.style.opacity = '1';
-    modal.style.pointerEvents = 'auto';
-    modal.style.cursor = 'pointer';
+  modal.style.opacity = "1";
+  modal.style.pointerEvents = "auto";
+  modal.style.cursor = "pointer";
 }
 
 function hideLanding() {
-    modal.style.opacity = '0';
-    modal.style.pointerEvents = 'none';
-    modal.style.cursor = 'default';
+  modal.style.opacity = "0";
+  modal.style.pointerEvents = "none";
+  modal.style.cursor = "default";
 
-    clearTimeout(landingTimer);
+  clearTimeout(landingTimer);
 
-    landingTimer = setTimeout(showLanding, 15000);
+  landingTimer = setTimeout(showLanding, 15000);
 }
 
-window.addEventListener('click', function(event) {
-    if (event.target === modal) {
-        hideLanding();
-    }
+window.addEventListener("click", function (event) {
+  if (event.target === modal) {
+    hideLanding();
+  }
 });
 
-window.addEventListener('load', function() {
-    showLanding();
+window.addEventListener("load", function () {
+  showLanding();
 });
-
 
 initialize();
